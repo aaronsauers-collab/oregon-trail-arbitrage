@@ -24,6 +24,22 @@ The game runs in an emulator drawn on a web page canvas. The script cannot see i
 
 The clothing round needs 50 sets of clothing in reserve before it starts.
 
+## Compatibility
+
+This script works only with *The Oregon Trail* for the Apple Macintosh, version 1.2, by MECC. Other versions draw different screens, so the script will not read them.
+
+You can tell you have the right version by these signs:
+
+- the game is in black and white;
+- the trail screen has round icons down both sides (Map, Guide, Status, Rations, Buy on the left; Trade, Talk, Rest, Pace, Hunt on the right);
+- Teacher is one of the jobs you can pick at the start.
+
+The script was built and tested on the copy hosted at <https://jamesfriend.com.au/pce-js/mecc/oregon-trail.html>.
+
+### About this version
+
+MECC first brought the 1985 *Oregon Trail* to the Macintosh in 1991, as a black-and-white release [1][2]. Version 1.2 is that Macintosh game; MECC later included "The Oregon Trail for Macintosh, version 1.2" in its *Oregon Trail II: 25th Anniversary Limited Edition* collection [3]. It is a different game from *Oregon Trail Deluxe* (1992) and from the later Windows releases [1].
+
 ## Requirements
 
 - Google Chrome, Microsoft Edge, or Firefox on a desktop computer.
@@ -71,6 +87,12 @@ The status line in the box shows the strategy, whether it is running, which half
 - *The Oregon Trail* is © MECC. This project includes no game files or game code.
 - The emulator is [pce.js](https://jamesfriend.com.au/pce-js/) by James Friend.
 - This project is not affiliated with or endorsed by either.
+
+## References
+
+1. "The Oregon Trail (series)." *Wikipedia*. Release table listing The Oregon Trail, 1991, MECC, Macintosh (B&W), and The Oregon Trail Deluxe, 1992. <https://en.wikipedia.org/wiki/The_Oregon_Trail_(series)>. Accessed December 7, 2026.
+2. "The Oregon Trail (1985 video game)." *Wikipedia*. Lists the Mac OS port in 1991. <https://en.wikipedia.org/wiki/The_Oregon_Trail_(1985_video_game)>. Accessed December 7, 2026.
+3. "Oregon Trail II: 25th Anniversary Limited Edition." *MobyGames*. Lists "The Oregon Trail for Macintosh, version 1.2" among the included games. <https://www.mobygames.com/game/oregon-trail-ii-25th-anniversary-limited-edition>. Accessed December 7, 2026.
 
 ## License
 
