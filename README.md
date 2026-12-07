@@ -38,6 +38,10 @@ The script was built and tested on the copy hosted at <https://jamesfriend.com.a
 
 ### About this version
 
+The game's own About box (Apple menu, then About) confirms the version: "Oregon Trail, Version: 1.2, Copyright 1991, MECC."
+
+![The Oregon Trail About box showing Version 1.2, Copyright 1991, MECC](docs/images/about-box-v1.2.png)
+
 MECC first brought the 1985 *Oregon Trail* to the Macintosh in 1991, as a black-and-white release [1][2]. Version 1.2 is that Macintosh game; MECC later included "The Oregon Trail for Macintosh, version 1.2" in its *Oregon Trail II: 25th Anniversary Limited Edition* collection [3]. It is a different game from *Oregon Trail Deluxe* (1992) and from the later Windows releases [1].
 
 ## Requirements
@@ -84,7 +88,7 @@ The status line in the box shows the strategy, whether it is running, which half
 
 ## Credits
 
-- *The Oregon Trail* is © MECC. This project includes no game files or game code.
+- *The Oregon Trail*, version 1.2, is copyright 1991 MECC. Its About box credits Brian Bezanson, Sean Callahan, Craig Copley, Paul Davis, Mark Dostal, Charolyn Kapplinger, Mark Larson, Pam Rostal, Mark Schneider, Steve Splinter, Wayne Studer, Jim Thompson, and Paul Wenker. This project includes no game files or game code; the one screenshot of the About box is included to identify the version.
 - The emulator is [pce.js](https://jamesfriend.com.au/pce-js/) by James Friend.
 - This project is not affiliated with or endorsed by either.
 
