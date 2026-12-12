@@ -1,61 +1,73 @@
 # How it works
 
-This document explains the parts of the script and the emulator quirks that shaped them.
+This page explains the script for a curious reader. No programming background is needed.
 
 ## The setting
 
-The game runs inside pce.js, a Macintosh emulator that draws the Mac screen onto an HTML `<canvas>`. The canvas holds the real Mac resolution, 512 x 342 pixels, and the page scales it up for display. The script works in those Mac pixels throughout.
+*The Oregon Trail* 1.2 is a 1991 Macintosh program. On the game page it runs inside pce.js, a program that imitates a whole Macintosh and draws its screen on a web page canvas. The game does not know it is in a browser. It sees a mouse, a keyboard, and a black-and-white screen of 512 by 342 dots.
 
-The script has no access to the game's memory. It reads what is drawn on the screen and sends mouse and keyboard events to the canvas.
+The script is a second program on the same page. It has four ways to deal with the game.
 
-## Reading the screen
+## 1. It reads the screen
 
-The game's text is black on white in one bitmap font, and it never changes. So the script reads it the simple way:
+The game is black and white, so every dot is ink or paper. The script reads boxes of dots from the canvas.
 
-1. Take one line of the speech bubble, 10 pixels tall.
-2. Walk across it column by column. A column with any dark pixel is part of a character; an empty column separates characters.
-3. Compare each character's bitmap to a table of known shapes.
+- **Fingerprints.** To know which screen is showing, the script reduces a small box of dots to one number. The words "Sure, I'll trade you" always give the same number; so do "Sorry, but nobody" and the title of the trade dialog.
+- **Digits.** To read a number, the script cuts a line of text at its blank columns. Each piece is one character. It compares each piece with the ten digit shapes it carries.
+- **Item words.** The script carries no alphabet. The first time it runs, it asks to buy two and then one of each item. The game answers with the plural and the singular right after the number: "2 oxen", "1 ox", "2 sets", "1 set". The script keeps those shapes and recognizes them afterward.
 
-Only the characters the script needs are in the table: the digits 0 to 9, the dollar sign, and the first letters of "oxen" and "sets of clothing."
+One trap: the digit 1 is narrow. In "$11,045" the gaps around it are as wide as a space, and an early version read the amount as $11. The reader now knows that a wide gap inside a number is not a space.
 
-Two shortcuts tell the screens apart:
+## 2. It moves the mouse and types
 
-- The trade dialog has radio button labels at a fixed spot.
-- An offer has a Yes button at a fixed spot.
+The emulated Macintosh does not accept "put the pointer here." It only accepts "the mouse moved this far." So the script first drags the pointer up and left past the corner, which pins it at the top-left. From then on it keeps track of where the pointer is and moves by the difference. It repeats the pinning every fifteen requests.
 
-## Moving the mouse
+A click is a press, a short hold, and a release. The hold matters; the old Macintosh misses a press that is too short. Keys are typed the same way, one at a time.
 
-This was the hardest part. The emulator does not jump the Mac pointer to where the browser mouse is. It moves the pointer by how far the browser mouse moved since the last event, and it moves gradually. A fast click lands where the pointer happens to be, not where you aimed.
+The script only ever clicks the trading controls, the Status icon, and the Rest icon. It never presses Return and never clicks Continue.
 
-The script handles this in three steps.
+## 3. It reads the game's memory
 
-1. It calibrates by dragging the pointer up and to the left past the corner twice. The Mac stops it at (0, 0), so its position is known.
-2. It keeps track of the pointer's position itself and moves by the difference, in small steps.
-3. It holds each click for about a fifth of a second, which is long enough for the emulator to register it.
+The emulator keeps the entire imitation Macintosh in one block of 128 million bytes. Somewhere in there the game keeps its numbers. Cash is stored as a count of cents. The item counts sit just before it.
 
-If you move the real mouse over the game while the script runs, the tracked position will be wrong. Press Stop, then Start again to recalibrate.
+The script finds the spot once. It opens the Status screen, reads the eight numbers there, and searches memory for the place where the same numbers appear together. After that it can read cash and every item count exactly, at any moment.
 
-## Typing
+This is how a trade is checked. After clicking Yes, the script waits until memory shows cash and the item count both changed by the right amounts. If they do not, the trade did not happen, and the script does not pretend it did.
 
-Number fields and the Return key accept synthetic keyboard events sent to the page. The script types the number one digit at a time.
+Oxen are stored in halves. A healthy ox counts as two and an injured ox as one. The Status screen rounds up; traders round down.
 
-## The round
+## 4. It keeps save copies
 
-The runner is a small state machine with two phases.
+A copy of those 128 million bytes is a copy of the whole machine at that instant. Writing the copy back returns the game to that instant. The script takes a copy every five minutes and keeps the last two.
 
-- In the sell phase, it asks for cash and accepts only the configured offer.
-- In the buy phase, it asks for the same item and count and accepts a price at or below the limit.
+The copies exist because the game has at least one trap. In one run its journal printed "Everyone in your wagon has died" in the middle of a trade, with no days passing. The script watches memory for that line. If it appears, the script puts the last copy back and stops.
 
-Skipping an offer is free: clicking the Trade icon again opens a new request at once. That is faster than pressing No or OK.
+## It keeps the game awake
 
-## Safety checks and why they exist
+Browsers slow down a page that is not in front. The emulator draws on the browser's animation clock, and that clock stops in a background tab, so the game freezes. A web worker's clock is not slowed. The script hands the page's timers to a worker, and the game keeps running wherever the tab is.
 
-- **Confirmed clicks.** Early versions sped up the clicks and some Yes clicks were missed. The runner still counted those trades, and the herd shrank. Now every Yes is confirmed by checking that the offer closed.
-- **Reserve fingerprint.** On the first sell offer, the script records how the "(You have ...)" line looks with full reserves. Before every later sale it checks the line still looks the same. The pointer can cover that line, so on a mismatch it moves the pointer away and looks again before pausing.
-- **Item and count check.** The script reads the item and count from each sell offer and buys back exactly that count.
-- **Stop between rounds only.** A stop request waits until the buy half is done.
+## One request, step by step
 
-## Things still unknown
+1. Click the Trade icon and wait for the dialog's fingerprint.
+2. Type the number. While typing, move the pointer to the item's radio button.
+3. Click the radio button and confirm the selection changed.
+4. Check that the number field holds as much ink as the digits should make.
+5. Click OK and wait for the dialog to close.
+6. Wait for one of three things: an offer, a refusal, or a warning box.
+7. For an offer, wait for the text to stop changing, then read it: what the trader gives, what the trader wants, and what you have.
 
-- The game's cash cap.
-- The food weight rule. The game limits food to 2,000 pounds but sometimes refuses smaller amounts as "too heavy." It may count total wagon weight; this has not been tested.
+A request takes about 2.5 seconds. Most do not end in a trade. The script clicks Trade again, which throws the offer away.
+
+## Why the trades make money
+
+A trader values an ox at about $20 and a set of clothing at about $10, and each offer lands between 0.8 and 1.25 times that. Sell when the offer is high and buy back when it is low, and you keep the difference. Nothing else in the game changes while you trade; the calendar does not move.
+
+The best ask is 1.1 times the value you hold of one item. For 50 sets of clothing that is $550. At that ask, every trader who can make the deal is offering a good price.
+
+A trader also rounds the item count down. Ask for $45 and the trader works out 1.8 to 2.8 oxen, and offers the cash for one or two. When it is one, you sold an ox for more than twice its value.
+
+## Why it stops at $32,767
+
+The game counts your cash in a slot that holds millions. The trading code seems to copy the dollars into a smaller slot when it checks what you can pay. The smaller slot tops out at 32,767, the largest value a signed 16-bit number holds. Above that, the copy reads as a debt, and no trader will take your cash. Tested: 135 requests above the line, with and without goods in the wagon, and not one cash offer.
+
+Selling still works above the line. So the last move is a sell-off: with every item full and cash just under the line, sell the wagon's contents one item at a time, keep three oxen and a day of food, and walk the last five miles.
