@@ -1,6 +1,6 @@
 # Oregon Trail Arbitrage
 
-A browser userscript that plays the trading game inside *The Oregon Trail* (Macintosh, version 1.2). It sells goods to other travelers for cash, buys the same goods back for less, and repeats. The difference builds your cash.
+A browser userscript that plays the trading screen in *The Oregon Trail* (Macintosh, version 1.2). It sells goods to other travelers for cash, buys the same goods back for less, and repeats. Starting from a new wagon with $199.80, it reached $32,431 with every item at its cap in 80 minutes. It also knows how to cash out at the end for the highest score.
 
 This is a hobby project, made for fun.
 
@@ -8,21 +8,41 @@ This is a hobby project, made for fun.
 
 One round has two halves.
 
-1. Sell. The script asks the traders for a set amount of cash. It waits for the offer it wants, such as "$200 for 8 oxen," and accepts.
-2. Buy back. The script asks for the same number of that item. It accepts the first cash price at or below a limit, such as $151.
+1. Sell. The script asks the traders for a set amount of cash. It waits for an offer for the item it is trading, such as "$550 for 46 sets of clothing," and accepts.
+2. Buy back. The script asks for the same number of that item. It accepts a cash price below what it was paid.
 
-The round never stops between the two halves; you always end with the goods you started with.
+A round never stops between the two halves, so you end each round with the goods you started with.
 
-The game runs in an emulator drawn on a web page canvas. The script cannot see inside the game. It reads the screen pixel by pixel and moves the mouse and keyboard the way a person would. See [docs/how-it-works.md](docs/how-it-works.md) for the details.
+The game runs in an emulator drawn on a web page canvas. The script reads each offer from the pixels, moves the pointer and types the way a person would, and then checks every trade against the game's own numbers in the emulated Macintosh's memory. It also keeps save copies of the whole emulated machine and can put one back. See [docs/how-it-works.md](docs/how-it-works.md) for the details.
 
-## Strategies included
+## What the buttons do
 
-| Strategy | Sell | Buy back | Typical profit per round |
-|---|---|---|---|
-| `$200 oxen round` | $200 for 8 or 9 oxen | Same count for $151 or less | About $60 |
-| `$500 clothing round` | $500 for 40 to 43 sets of clothing | Same count for $380 or less | About $145 |
+| Button | What it does |
+|---|---|
+| **Build cash** | Runs sell-and-buy-back rounds until cash reaches the goal. It buys oxen up to 20 and clothing up to 50 as soon as it can afford them, then trades $550 for clothing. |
+| **Fill items** | Buys every item up to its cap at the first price offered. |
+| **Climb to the line** | With every item full, raises cash to just under $32,767. |
+| **Rest until Good** | Rests five days at a time until all five people show Good on the Status screen. |
+| **Learn Good** | Reteaches the script what the word "Good" looks like on the Status screen. You should not need it; it is there in case the health check misreads. |
+| **Sell off** | One-way. Sells the wagon's contents for cash at the best prices, keeping three oxen and a day of food. Use it only at the last stop before the finish. |
+| **Stop** | Finishes the current round, then stops. |
 
-The clothing round needs 50 sets of clothing in reserve before it starts.
+## What the game taught us
+
+- A trader values an ox at about $20, a set of clothing or a wagon part at $10, a bullet at 10 cents, and a pound of food at 20 cents. Each offer is 0.8 to 1.25 times that.
+- The score pays one point for every $5 of cash, and the same for every $5 of goods at those values. Keeping an item and holding its value in cash score the same.
+- The caps are 20 oxen, 50 sets of clothing, 1,980 bullets (99 boxes), 3 of each wagon part, and 2,000 pounds of food.
+- Above $32,767 no trader will take cash, for any amount, so nothing can be bought back. Cash itself keeps counting above that line, and so does the score. 32,767 is the largest value a signed 16-bit number holds.
+- A trader rounds the item count down. Ask for $45 and you may be offered that for one ox; ask for $22 and you may get it for one set of clothing. A single item sells for about twice its usual price.
+- Three oxen pull the wagon five miles in a day. Two do not.
+- One mystery is open. In one game the journal printed "Everyone in your wagon has died" on the 89th trade after a rest, with no days passing. The cause is not known. The script watches for that line and puts back its last save copy.
+
+Best results so far, as a Teacher (3.5x bonus):
+
+| Finish | Cash | Score |
+|---|---|---|
+| Every item full | $32,479 | 32,764 |
+| After the sell-off | $35,513 | 33,838 |
 
 ## Compatibility
 
@@ -58,33 +78,47 @@ MECC first brought the 1985 *Oregon Trail* to the Macintosh in 1991, as a black-
 
 ## Use
 
-1. Open the game page. Start a new game and go through the store until you reach the main trail screen with the round icons down both sides.
-2. Make sure the whole game screen fits in your browser window. If it does not, click the **1.5x** scale button under the game.
-3. Open **Status** in the game and note your cash and supplies. For the oxen round you need 10 oxen. For the clothing round you need 50 sets of clothing.
-4. In the box in the top-left corner of the page, pick a strategy, type your current cash, and type a cash goal if you want one.
-5. Press **Start**. Do not touch the mouse inside the game while it runs.
-6. Press **Stop after round** to stop. The script finishes the current round first so your supplies stay whole.
+1. Open the game page and click the **1.5x** scale button under the game, so the whole game screen fits in your browser window.
+2. Start a new game and go through the store until you reach the main trail screen with the round icons down both sides. Ten oxen and a few dollars are enough to start.
+3. Press **Build cash** in the box in the top-left corner of the page. The first time, the script spends about two minutes getting ready: it pins the pointer, opens Status to find the game's numbers in memory, and asks for two and then one of each item to learn the item words.
+4. When cash reaches the goal, press **Fill items**, then **Build cash** again to replace what the filling cost.
+5. Travel the trail yourself. The script never presses Continue.
+6. At the last stop before the finish, press **Rest until Good**, **Fill items**, **Climb to the line**, and then **Sell off**. Then press Continue yourself.
 
-The status line in the box shows the strategy, whether it is running, which half of the round it is on, cash, and rounds done. If something looks wrong, the script pauses and writes the reason there.
+Do not use the mouse or keyboard inside the game while the script runs. The game tab may sit in the background. Do not reload the page; the save copies live in the tab and a reload erases them.
 
 ## Safety checks
 
-- Before every sale, the script confirms the "(You have ...)" line in the offer still matches your full reserve. If you are short, it pauses.
-- After every Yes click, it confirms the offer closed. A missed click is retried, then the script pauses.
-- It reads the item and count from each offer, so it only buys back what it sold.
+- Every trade is confirmed against the game's memory: cash and the item count must both change by the right amounts.
+- A buy-back always asks for the same count that was sold, and the round does not end until the count is whole again.
+- The script never presses Return and never clicks Continue, so it cannot move the wagon.
+- It copies the emulated machine every five minutes. If the journal says the party died, it puts the last copy back and stops.
+- During the sell-off it checks the party's health every eight sales. If anyone is no longer Good, it puts the last healthy copy back and stops.
+
+## How it was tested
+
+Version 0.2.0 was run on December 11, 2026 in a new game on the page above.
+
+- From 10 oxen and $147, **Build cash** and **Fill items** reached 20 oxen, 50 sets of clothing, 1,980 bullets, 9 wagon parts, 2,000 pounds of food, and $2,036 in nine minutes. That took 198 requests with no missed clicks.
+- The practice game's cash was then set by hand to $32,600. **Climb to the line** took it to $32,759 with every item still full.
+- **Sell off** then sold the food, the bullets, and nine oxen at $45 each, with a health check and a save copy along the way.
+- **Rest until Good** and **Stop** were each run once.
+
+The long run from $199.80 to $32,431 and the two scores above came from the same code before it was packaged into this one file. The automatic restore after "Everyone in your wagon has died" has not been triggered in a test.
 
 ## Known limits
 
-- Screen positions and character shapes were measured on one emulator build. If the page changes, they may need to be measured again.
-- Cash is tracked from the trades, starting from the number you type in. Check the game's Status screen for the exact figure.
-- The game's cash cap is not known yet.
-- Food has a 2,000-pound limit, but the game sometimes refuses amounts below that with a "too heavy" message. The rule behind this is not known yet.
+- Screen positions, character shapes, and the memory layout were measured on one emulator build. If the page changes, they may need to be measured again.
+- The script finds the game's numbers by matching the Status screen against memory. If two places in memory match, it uses the first.
+- Each save copy takes about 128 MB of browser memory. The script keeps two.
+- The health check compares each person's health word with the shape of "Good." If it reports fewer healthy people than the Status screen shows, press **Learn Good** while everyone shows Good.
+- An item at its cap cannot be asked for, so its name cannot be learned at that moment. Start the script before the wagon is full.
 
 ## Roadmap
 
-- Read the Status screen directly to check all reserves.
-- Chain strategies automatically: $200 rounds to $1,000, fill clothing to 50, $500 rounds to $30,000, fill the other supplies, then small rounds to the cash cap.
-- Log tries and profit per round to choose the best switch points from data.
+- Record a full trip and play the trail itself, not only the trading screen.
+- Trade food and bullets for clothing before the sell-off, then sell the clothing one set at a time.
+- Find what triggers "Everyone in your wagon has died."
 
 ## Credits
 
