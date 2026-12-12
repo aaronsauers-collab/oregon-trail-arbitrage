@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- README install steps now offer two routes: a bookmark that needs no extension, and Tampermonkey with its Allow User Scripts step.
+- README use steps shortened to one pass: Build cash, Fill items, travel, then Rest, Fill, Climb, and Sell off.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

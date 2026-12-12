@@ -67,23 +67,43 @@ MECC first brought the 1985 *Oregon Trail* to the Macintosh in 1991, as a black-
 ## Requirements
 
 - Google Chrome, Microsoft Edge, or Firefox on a desktop computer.
-- The free [Tampermonkey](https://www.tampermonkey.net/) browser extension.
 - The game page: <https://jamesfriend.com.au/pce-js/mecc/oregon-trail.html>
 
 ## Install
 
+There are two ways to load the script. Pick one.
+
+### With a bookmark
+
+This needs no extension. You click the bookmark once each time you open the game.
+
+1. Show your browser's bookmarks bar, right-click it, and add a new bookmark. In Chrome the menu item is "Add page."
+2. Give the bookmark any name, and paste this line as its URL:
+
+   ```
+   javascript:fetch('https://raw.githubusercontent.com/aaronsauers-collab/oregon-trail-arbitrage/main/oregon-trail-arbitrage.user.js').then(r=>r.text()).then(t=>(0,eval)(t))
+   ```
+
+3. Open the game page and click the bookmark once. The control box appears in the top-left corner of the page.
+
+The bookmark always loads the newest version from this repository. Click it once per page load; a second click loads a second copy. If you reload the game page, click the bookmark again.
+
+### With Tampermonkey
+
+[Tampermonkey](https://www.tampermonkey.net/) is a free browser extension that runs scripts like this one. Its benefit is that the script loads by itself every time you open the game page, with nothing to click. The cost is an extension to install and a permission to turn on.
+
 1. Install Tampermonkey from your browser's extension store.
-2. Open the file `oregon-trail-arbitrage.user.js` in this repository.
-3. Click **Raw**. Tampermonkey opens an install screen. Click **Install**.
+2. In Chrome or Edge, right-click the Tampermonkey icon, choose **Manage Extension**, and turn on **Allow User Scripts**. Tampermonkey cannot run scripts in those browsers without it.
+3. Open [oregon-trail-arbitrage.user.js](https://github.com/aaronsauers-collab/oregon-trail-arbitrage/raw/main/oregon-trail-arbitrage.user.js). Tampermonkey shows an install screen. Click **Install**.
 
 ## Use
 
-1. Open the game page and click the **1.5x** scale button under the game, so the whole game screen fits in your browser window.
+1. Open the game page and click the **1.5x** scale button under the game, so the whole game screen fits in your browser window. If you installed with a bookmark, click it now.
 2. Start a new game and go through the store until you reach the main trail screen with the round icons down both sides. Ten oxen and a few dollars are enough to start.
 3. Press **Build cash** in the box in the top-left corner of the page. The first time, the script spends about two minutes getting ready: it pins the pointer, opens Status to find the game's numbers in memory, and asks for two and then one of each item to learn the item words.
-4. When cash reaches the goal, press **Fill items**, then **Build cash** again to replace what the filling cost.
-5. Travel the trail yourself. The script never presses Continue.
-6. At the last stop before the finish, press **Rest until Good**, **Fill items**, **Climb to the line**, and then **Sell off**. Then press Continue yourself.
+4. When Build cash stops, press **Fill items**.
+5. Travel the trail yourself. The script never presses Continue. Stop the wagon about 5 miles from the end.
+6. Press **Rest until Good**, **Fill items**, **Climb to the line**, and **Sell off**, in that order, waiting for each to finish. Then press Continue yourself.
 
 Do not use the mouse or keyboard inside the game while the script runs. The game tab may sit in the background. Do not reload the page; the save copies live in the tab and a reload erases them.
 
@@ -103,6 +123,7 @@ Version 0.2.0 was run on December 11, 2026 in a new game on the page above.
 - The practice game's cash was then set by hand to $32,600. **Climb to the line** took it to $32,759 with every item still full.
 - **Sell off** then sold the food, the bullets, and nine oxen at $45 each, with a health check and a save copy along the way.
 - **Rest until Good** and **Stop** were each run once.
+- The bookmark route was checked on December 12, 2026; the control box loaded on the game page. The Tampermonkey route loads the same file but has not been tested.
 
 The long run from $199.80 to $32,431 and the two scores above came from the same code before it was packaged into this one file. The automatic restore after "Everyone in your wagon has died" has not been triggered in a test.
 
