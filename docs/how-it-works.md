@@ -70,4 +70,23 @@ A trader also rounds the item count down. Ask for $45 and the trader works out 1
 
 The game counts your cash in a slot that holds millions. The trading code seems to copy the dollars into a smaller slot when it checks what you can pay. The smaller slot tops out at 32,767, the largest value a signed 16-bit number holds. Above that, the copy reads as a debt, and no trader will take your cash. Tested: 135 requests above the line, with and without goods in the wagon, and not one cash offer.
 
-Selling still works above the line. So the last move is a sell-off: with every item full and cash just under the line, sell the wagon's contents one item at a time, keep three oxen and a day of food, and walk the last five miles.
+Selling still works above the line. So does swapping goods for goods, and that is what keeps the cash coming.
+
+## The pump above the line
+
+When you ask for goods and the trader wants goods in return, the trader works out what your request is worth, divides by the value of the thing you would pay with, and drops the fraction. The trader never takes fewer than one.
+
+That rounding is worth a lot when you pay with something expensive.
+
+- Ask for four sets of clothing, worth about $40. Paid in oxen at $20 each, that comes to between 1.6 and 2.3 oxen. Whenever it comes to less than 2, the trader drops the fraction and takes one ox.
+- Ask for an ox, worth about $20. Paid in clothing at $10 a set, that comes to between 1.6 and 2.3 sets. About half the time the trader takes one set; the rest of the time, two.
+
+So one ox becomes four sets of clothing, and four sets of clothing become two to four oxen. No cash changes hands, which is why it works above the line. The script runs that loop and sells the extra oxen one at a time.
+
+The price of an ox was measured, not guessed. A trader who wants oxen takes a single ox for $34 about 9 times in 10, for $38 about 6 times in 10, for $45 about 1 time in 12, and never for $49. A lower price sells sooner, and a sold ox can be regrown in a few requests, so the script asks $35.
+
+One more rule shapes the loop: a trader only asks for things you hold enough of. If the wagon holds food and bullets, many offers ask for food and bullets. The script sells both at the start, so that nearly every offer is about oxen or clothing.
+
+## The last step
+
+When you stop the pump, Finish turns the remaining clothing and spare parts into oxen and sells oxen down to the few that must pull the wagon on the last day. It keeps a day of food. The score counts cash in whole fives, so the last ox is priced to land the total on a multiple of $5.
