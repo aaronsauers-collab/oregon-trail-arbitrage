@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Oregon Trail Arbitrage
 // @namespace    https://github.com/aaronsauers-collab/oregon-trail-arbitrage
-// @version      0.2.0
-// @description  Trades for you in the emulated Macintosh Oregon Trail (v1.2): builds cash, fills every reserve, climbs to the cash line, and sells off for the highest score.
+// @version      0.3.0
+// @description  Trades for you in the emulated Macintosh Oregon Trail (v1.2): builds cash, fills every reserve, climbs to the cash line, then pumps cash past it for as long as you let it run.
 // @author       Aaron Sauers
 // @license      MIT
 // @match        https://jamesfriend.com.au/pce-js/mecc/oregon-trail.html*
@@ -40,7 +40,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.2.0';
+  const VERSION = '0.3.0';
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---------------------------------------------------------------------------
@@ -61,6 +61,23 @@
 
   const ITEMS = ['ox', 'clothing', 'bullets', 'wheel', 'axle', 'tongue', 'food'];
   const PARTS = ['wheel', 'axle', 'tongue'];
+
+  /**
+   * What one unit is worth to us while the pump runs, in dollars. When goods
+   * are swapped for goods, the trader works out how many of our units to take
+   * and drops the fraction (never fewer than one). So one ox, valued at $20,
+   * buys up to $39 of goods, and one $10 set of clothing can buy a whole ox.
+   * Oxen and clothing are therefore worth more to us than their trade value.
+   */
+  const WORTH = { ox: 26, clothing: 11, wheel: 11, axle: 11, tongue: 11, food: 0.2, bullets: 0.1 };
+  const worth = (item, count) => WORTH[item] * count;
+
+  /**
+   * The price asked for one ox above the cash line. Measured: a trader who
+   * wants oxen takes a single ox for $38 about 6 times in 10, for $45 about
+   * 1 time in 12, and never for $49. $35 sells fastest for the money.
+   */
+  const OX_PRICE = 35;
 
   /** Screen positions and boxes, in Mac pixels. Boxes are [x, y, width, height]. */
   const G = {
@@ -831,6 +848,40 @@
     }
 
     /**
+     * Ask for `count` of `item` and take a goods-for-goods offer if judge()
+     * approves it. judge(payItem, payCount, state) returns true to accept.
+     * The swap is confirmed against the game's memory.
+     */
+    async barter(item, count, judge) {
+      const r = await this.request(item, count);
+      if (r.kind !== 'offer') return r.kind;
+      const { give, want } = r;
+      if (!give || give.item !== item || give.count !== count) return 'skip';
+      if (!want || want.cash != null || !want.count || !(want.item in BASE) || want.item === item) return 'skip';
+      const pay = want.item, payCount = want.count;
+      const m = this.memory.read();
+      if (payCount > m[pay] || !judge(pay, payCount, m)) return 'skip';
+      const ok = await this.accept((b, a) => a[item] === b[item] + count && a[pay] === b[pay] - payCount);
+      return ok ? { paid: pay, paidCount: payCount } : 'miss';
+    }
+
+    /**
+     * Ask for `ask` dollars and take the offer if judge() approves what the
+     * trader wants for it. judge(item, count, state) returns true to accept.
+     */
+    async sellFor(ask, judge) {
+      const r = await this.request('cash', ask);
+      if (r.kind !== 'offer') return r.kind;
+      const { give, want } = r;
+      if (!give || give.cash !== ask || !want || !want.count || !(want.item in BASE)) return 'skip';
+      const item = want.item, count = want.count;
+      const m = this.memory.read();
+      if (count > m[item] || !judge(item, count, m)) return 'skip';
+      const ok = await this.accept((b, a) => Math.abs(a.cash - (b.cash + ask)) < 0.005 && a[item] === b[item] - count);
+      return ok ? { item, count } : 'miss';
+    }
+
+    /**
      * Learn what the item words look like. Asking to buy 2 and then 1 of each
      * item makes the game print the plural and the singular right after the
      * number, in the offer or in the refusal. Learned once, kept in the browser.
@@ -1084,61 +1135,161 @@
       return ask - back.price;
     }
 
-    /**
-     * SELL-OFF: the last step before the final day. Above the cash line nothing
-     * can be bought back, so this is one-way. Every item is worth $5 a point
-     * if kept, and a trader pays more than that: about twice as much for one
-     * ox, one wagon part, or one set of clothing. Food and bullets go in bulk.
-     * It keeps a few oxen to pull the wagon and food for the last day, checks
-     * the party's health as it goes, and takes save copies.
-     */
-    async sellOff({ keepOxen = 3, keepFood = 35, minutes = 90 } = {}) {
-      const { trader } = this;
-      const floor = { ox: 44, clothing: 21, wheel: 21, axle: 21, tongue: 21, food: 0.215, bullets: 0.108 };
-      const keepTradable = Math.max(0, keepOxen - (this.state().oxShown - this.state().ox));
-      const t0 = Date.now();
-      let sales = 0, sinceCheck = 0, phaseTries = 0, lastPhase = '';
-      while (Date.now() - t0 < minutes * 60000) {
-        await this.guard();
-        if (this.shouldStop()) return `stopped after ${sales} sales`;
-        const m = this.state();
-        const foodLeft = m.food - keepFood, oxLeft = m.ox - keepTradable, parts = m.wheel + m.axle + m.tongue;
-        let phase, ask;
-        if (foodLeft >= 300) { phase = 'food'; ask = Math.floor(foodLeft * (phaseTries < 100 ? 0.235 : 0.22)); }
-        else if (m.bullets >= 300) { phase = 'bullets'; ask = Math.floor(m.bullets * (phaseTries < 100 ? 0.118 : 0.11)); }
-        else if (oxLeft > 0) { phase = 'ox'; ask = 45; }
-        else if (parts > 0) { phase = 'parts'; ask = 22; }
-        else if (m.clothing > 0) { phase = 'clothing'; ask = 22; }
-        else return `sold everything in ${sales} sales; cash $${m.cash}`;
-        if (phase !== lastPhase) { lastPhase = phase; phaseTries = 0; }
-        phaseTries++;
+    /** The score the game would show now for a Teacher with all five people in good health. */
+    score(m = this.state()) {
+      const base = 2550 + 4 * m.oxShown + 2 * (m.wheel + m.axle + m.tongue + m.clothing) +
+        Math.floor(m.bullets / 50) + Math.floor(m.food / 25) + Math.floor(m.cash / 5);
+      return Math.floor(base * 3.5 + 0.5);
+    }
 
-        const r = await trader.request('cash', ask);
-        if (r.kind !== 'offer') continue;
-        const want = r.want;
-        if (!r.give || r.give.cash !== ask || !want || !want.item || !want.count) continue;
-        const item = want.item, count = want.count;
-        if (!(item in floor)) continue;
-        const available = item === 'ox' ? oxLeft : item === 'food' ? foodLeft : m[item];
-        if (count > available || ask / count < floor[item] - 1e-9) continue;
-        if (item === 'clothing' && phase !== 'clothing') continue; // clothing goes last
-        if (!(await trader.accept((b, a) => Math.abs(a.cash - (b.cash + ask)) < 0.005 && a[item] === b[item] - count))) continue;
-        sales++;
-        sinceCheck++;
-        this.log(`sold ${count} ${item} for $${ask}; cash $${this.state().cash}`);
-        if (sinceCheck >= 8) {
-          sinceCheck = 0;
-          const health = await this.health();
-          if (health.known && health.good < health.people) {
-            const copy = this.saves.latest();
-            if (copy) { this.saves.putBack(copy); await sleep(2000); await this.redraw(); }
-            return 'health dropped; the last healthy copy was put back';
-          }
-          this.saves.take('sell-off');
-          this.lastCopy = Date.now();
+    /** How many oxen to ask for at once: as many as one kind of payer can cover, up to four. */
+    oxenToAsk(m) {
+      const most = Math.max(m.clothing, m.wheel, m.axle, m.tongue);
+      return Math.max(1, Math.min(4, Math.floor(most / 2), CAPS.ox - m.oxShown));
+    }
+
+    /** Would we swap? Both sides are compared by WORTH, and the reserves are kept. */
+    fairSwap(gotItem, gotCount, keepFood, keepOx) {
+      return (payItem, payCount, m) => {
+        if (payItem === 'food' && m.food - payCount < keepFood) return false;
+        if (payItem === 'ox' && m.ox - payCount < keepOx) return false;
+        return worth(gotItem, gotCount) - worth(payItem, payCount) >= 2;
+      };
+    }
+
+    /** Would we sell? Food and bullets go as a lot; anything else must beat its WORTH by $8. */
+    fairSale(ask, keepFood, keepOx) {
+      return (item, count, m) => {
+        if (item === 'food') return m.food - count >= keepFood;
+        if (item === 'bullets') return true;
+        if (item === 'ox' && m.ox - count < keepOx) return false;
+        return ask - worth(item, count) >= 8;
+      };
+    }
+
+    /**
+     * PUMP: makes cash above the cash line for as long as it is left running.
+     *
+     * Cash cannot buy anything up there, but goods still swap for goods, and
+     * the trader's rounding favors us. One ox buys four sets of clothing. One
+     * or two sets of clothing buy an ox back. So the wagon can grow its own
+     * oxen, and every ox sells for $35 in cash. The loop has three moves:
+     *   refill: swap an ox for clothing;
+     *   oxen:   swap clothing (and spare parts) for oxen;
+     *   sell:   sell single oxen for cash.
+     * Food and bullets only get in the way of those offers, so each is sold
+     * as one lot at the start. Run Finish afterward.
+     */
+    async pump({ keepFood = 35 } = {}) {
+      const { trader } = this;
+      const SEED = 4, REFILL_TO = 12, ROOM = 14;
+      const t0 = Date.now(), cash0 = this.state().cash;
+      let mode = 'sell', idle = 0, sold = 0, restores = 0, lotTries = 0, lastNote = Date.now();
+      let stuck = false; // true when nobody will take the payers we have left
+      const summary = (why) => {
+        const m = this.state(), hours = (Date.now() - t0) / 3600000;
+        const gained = Math.round(m.cash - cash0);
+        return `${why}: $${gained} in ${Math.round(hours * 60)} min ($${Math.round(gained / Math.max(hours, 1 / 60))} an hour), ${sold} oxen sold, score about ${this.score(m)}`;
+      };
+      for (;;) {
+        try { await this.guard(); } catch (e) {
+          if (/party died/.test(String(e && e.message)) && ++restores <= 5) { this.log('put a save copy back; pumping again'); continue; }
+          throw e;
+        }
+        if (this.shouldStop()) return summary('stopped');
+        if (Date.now() - lastNote > 120000) { lastNote = Date.now(); this.log(summary('pumping')); }
+        const m = this.state();
+        const payers = m.clothing + m.wheel + m.axle + m.tongue;
+        const spareFood = m.food - keepFood;
+
+        if (spareFood >= 150 || m.bullets >= 300) {
+          const rate = lotTries < 60 ? 1.05 : 1.0;
+          const lot = spareFood >= 150 ? Math.floor(spareFood * 0.2 * rate) : Math.floor(m.bullets * 0.1 * rate);
+          const r = await trader.sellFor(lot, this.fairSale(lot, keepFood, 1));
+          if (r && r.item) { lotTries = 0; this.log(`sold ${r.count} ${r.item} for $${lot}; cash $${this.state().cash}`); } else lotTries++;
+          continue;
+        }
+
+        let action = null;
+        for (let pass = 0; pass < 4 && !action; pass++) {
+          const burning = payers >= 3 && !stuck; // still payers to turn into oxen
+          if (mode === 'sell') {
+            if (m.ox > (burning ? ROOM : SEED)) action = 'sell';
+            else { mode = burning ? 'oxen' : 'refill'; idle = 0; }
+          } else if (mode === 'refill') {
+            if (m.clothing < REFILL_TO && m.ox >= 2 && idle < 30) action = 'refill';
+            else { mode = 'oxen'; idle = 0; }
+          } else if (payers >= 1 && m.oxShown <= 19 && idle < 8) action = 'oxen';
+          else { if (idle >= 8) stuck = true; mode = 'sell'; idle = 0; }
+        }
+        if (!action) {
+          if (m.ox >= 2 && m.clothing <= 46) action = 'refill';
+          else if (m.ox > 1) action = 'sell';
+          else return summary('out of goods');
+        }
+
+        if (action === 'sell') {
+          const r = await trader.sellFor(OX_PRICE, this.fairSale(OX_PRICE, keepFood, 1));
+          if (r && r.item === 'ox') sold += r.count;
+        } else if (action === 'refill') {
+          const n = Math.min(4, CAPS.clothing - m.clothing);
+          const r = await trader.barter('clothing', n, this.fairSwap('clothing', n, keepFood, 1));
+          if (r && r.paid) { idle = 0; stuck = false; } else idle++;
+        } else {
+          const k = this.oxenToAsk(m);
+          const r = await trader.barter('ox', k, this.fairSwap('ox', k, keepFood, 1));
+          if (r && r.paid) { idle = 0; stuck = false; } else idle++;
         }
       }
-      return `time is up after ${sales} sales`;
+    }
+
+    /**
+     * FINISH: the last step before the final day. It turns the clothing and
+     * spare parts into oxen, sells the leftovers, and sells oxen down to the
+     * few that must pull the wagon. The last ox is priced so the cash lands
+     * on a multiple of $5, because the score counts whole fives.
+     */
+    async finish({ keepOxen = 3, keepFood = 35 } = {}) {
+      const { trader } = this;
+      const keepOx = () => { const m = this.state(); return Math.max(0, keepOxen - (m.oxShown - m.ox)); };
+      const halt = async () => { await this.guard(); return this.shouldStop(); };
+
+      let idle = 0;
+      for (;;) {
+        if (await halt()) return 'stopped';
+        const m = this.state();
+        const payers = m.clothing + m.wheel + m.axle + m.tongue;
+        if (payers < 1 || idle >= 12) break;
+        if (m.oxShown >= CAPS.ox) { await trader.sellFor(OX_PRICE, this.fairSale(OX_PRICE, keepFood, keepOx())); continue; }
+        const k = this.oxenToAsk(m);
+        const r = await trader.barter('ox', k, this.fairSwap('ox', k, keepFood, 0));
+        idle = r && r.paid ? 0 : idle + 1;
+      }
+
+      const leftovers = [
+        { left: (m) => m.clothing + m.wheel + m.axle + m.tongue >= 1, ask: () => 20 },
+        { left: (m) => m.food - keepFood >= 25, ask: (m) => Math.max(1, Math.floor((m.food - keepFood) * 0.21)) },
+        { left: (m) => m.bullets >= 50, ask: (m) => Math.max(1, Math.floor(m.bullets * 0.105)) },
+      ];
+      for (const lot of leftovers) {
+        for (let tries = 0; tries < 60 && lot.left(this.state()); tries++) {
+          if (await halt()) return 'stopped';
+          const ask = lot.ask(this.state());
+          await trader.sellFor(ask, this.fairSale(ask, keepFood, keepOx()));
+        }
+      }
+
+      for (let tries = 0; tries < 2000; tries++) {
+        if (await halt()) return 'stopped';
+        const m = this.state(), keep = keepOx();
+        if (m.ox <= keep) break;
+        let ask = OX_PRICE;
+        if (m.ox - keep === 1) ask = [33, 34, 35, 36, 37].find((a) => (Math.floor(m.cash + 1e-6) + a) % 5 === 0);
+        await trader.sellFor(ask, (item, count) => item === 'ox' && count === 1);
+      }
+      const h = await this.health();
+      const m = this.state();
+      return `cash $${m.cash}, ${m.oxShown} oxen, ${m.food} pounds of food, ${h.good} of ${h.people} show Good, score about ${this.score(m)}`;
     }
 
     /** Open the Status screen and count how many people show the "Good" word. */
@@ -1205,7 +1356,7 @@
       box.style.cssText = 'position:fixed;top:4px;left:4px;z-index:9999;width:330px;padding:6px 8px;font:11px/1.35 sans-serif;background:#fff;border:1px solid #333;color:#000';
       box.innerHTML = `
         <b>Oregon Trail Arbitrage ${VERSION}</b>
-        <div style="margin:4px 0">Cash goal $<input id="ota-goal" value="32400" size="6"></div>
+        <div style="margin:4px 0">Cash goal $<input id="ota-goal" value="32400" size="6"> Keep oxen <input id="ota-keep" value="3" size="2"></div>
         <div>
           <button data-job="build">Build cash</button>
           <button data-job="fill">Fill items</button>
@@ -1213,10 +1364,11 @@
         </div>
         <div style="margin-top:3px">
           <button data-job="rest">Rest until Good</button>
-          <button data-job="learnGood">Learn Good</button>
-          <button data-job="sellOff">Sell off</button>
+          <button data-job="pump">Pump cash</button>
+          <button data-job="finish">Finish</button>
           <button id="ota-stop">Stop</button>
         </div>
+        <div style="margin-top:3px"><button data-job="learnGood">Learn Good</button></div>
         <div id="ota-status" style="margin-top:4px"></div>
         <div id="ota-log" style="margin-top:3px;max-height:90px;overflow:auto;font:10px/1.3 monospace;white-space:pre-wrap"></div>`;
       document.body.appendChild(box);
@@ -1228,9 +1380,14 @@
         climb: () => runner.climb(),
         rest: () => runner.rest(),
         learnGood: () => runner.learnGood(),
-        sellOff: () => {
-          if (!window.confirm('Sell-off cannot be undone inside the game. Run it only at the last stop before the finish. Continue?')) return 'cancelled';
-          return runner.sellOff();
+        pump: () => {
+          if (!window.confirm('Pump cash sells the food and bullets, then trades until you press Stop. Run it only at the last stop before the finish, after Fill items and Climb to the line. Continue?')) return 'cancelled';
+          return runner.pump();
+        },
+        finish: () => {
+          const keepOxen = Math.max(0, Math.min(20, Number(box.querySelector('#ota-keep').value) || 0));
+          if (!window.confirm(`Finish sells the wagon down to ${keepOxen} oxen and a day of food. It cannot be undone. Continue?`)) return 'cancelled';
+          return runner.finish({ keepOxen });
         },
       };
       box.querySelectorAll('button[data-job]').forEach((b) => {
@@ -1247,7 +1404,7 @@
       let line = r.running ? `running: ${r.stage}` : 'idle';
       if (r.ready && !r.running) {
         const m = r.state();
-        line += ` | $${m.cash} | oxen ${m.oxShown}, clothing ${m.clothing}, bullets ${m.bullets}, food ${m.food}`;
+        line += ` | $${m.cash} | oxen ${m.oxShown}, clothing ${m.clothing}, bullets ${m.bullets}, food ${m.food} | score about ${r.score(m)}`;
       }
       this.status.textContent = line;
       this.logBox.textContent = r.logLines.slice(-6).join('\n');
@@ -1269,7 +1426,7 @@
     installBackgroundTimers();
     const runner = new Runner(canvas);
     const panel = new Panel(runner);
-    window.OTArbitrage = { VERSION, runner, panel, G, FP, BASE, CAPS, CASH_LINE };
+    window.OTArbitrage = { VERSION, runner, panel, G, FP, BASE, CAPS, CASH_LINE, WORTH, OX_PRICE };
   }
 
   start();

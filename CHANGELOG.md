@@ -5,9 +5,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
+### Added
+- **Pump cash** makes cash above the $32,767 line without buying anything. It swaps an ox for clothing, swaps clothing for more oxen, and sells single oxen for $35. It runs until Stop.
+- **Finish** turns leftover clothing and parts into oxen, sells down to the oxen and food needed for the last day, and prices the last sale so the cash lands on a multiple of $5.
+- A **Keep oxen** box for the number of oxen Finish leaves.
+- A running score estimate in the control box.
+- The swap rule and measured ox prices, in the README.
+
 ### Changed
 - README install steps now offer two routes: a bookmark that needs no extension, and Tampermonkey with its Allow User Scripts step.
-- README use steps shortened to one pass: Build cash, Fill items, travel, then Rest, Fill, Climb, and Sell off.
+- README use steps now end with Pump cash and Finish.
+- Single oxen sell for $35, not $45. Measured above the line, $45 is accepted about 1 time in 12 and $49 never; $35 brings in more cash per request.
+
+### Removed
+- **Sell off**. Pump cash and Finish replace it.
 
 ## [0.2.0] - 2026-12-11
 
@@ -15,10 +28,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Reads cash and item counts from the emulated Macintosh's memory, and confirms every trade against them.
 - Save copies of the whole emulated machine every five minutes, with automatic restore if the game's journal reports that the party died.
 - Background timers, so the game keeps running when its tab is not in front.
-- **Build cash**: picks the trade by what the wagon holds, buys oxen to 20 and clothing to 50 when affordable, and asks $550 for clothing.
-- **Fill items**: buys every item to its cap and steps the amount down when the game refuses.
-- **Climb to the line**: raises cash to just under $32,767 with every item full, using single-item trades near the line.
-- **Sell off**: one-way sale of the wagon's contents at single-item prices, with health checks and save copies.
+- **Build cash** picks the trade by what the wagon holds, buys oxen to 20 and clothing to 50 when affordable, and asks $550 for clothing.
+- **Fill items** buys every item to its cap and steps the amount down when the game refuses.
+- **Climb to the line** raises cash to just under $32,767 with every item full, using single-item trades near the line.
+- **Sell off** is a one-way sale of the wagon's contents at single-item prices, with health checks and save copies.
 - **Rest until Good** and **Learn Good**.
 - The script learns the item words from the game at first run and keeps them in the browser.
 - The health check trims each health word before comparing it, and ships with the shape of "Good" built in.

@@ -1,6 +1,6 @@
 # Oregon Trail Arbitrage
 
-A browser userscript that plays the trading screen in *The Oregon Trail* (Macintosh, version 1.2). It sells goods to other travelers for cash, buys the same goods back for less, and repeats. Starting from a new wagon with $199.80, it reached $32,431 with every item at its cap in 80 minutes. It also knows how to cash out at the end for the highest score.
+A browser userscript that plays the trading screen in *The Oregon Trail* (Macintosh, version 1.2). It sells goods to other travelers for cash, buys the same goods back for less, and repeats. Starting from a new wagon with $199.80, it reached $32,431 with every item at its cap in 80 minutes. Past the game's cash line, where money stops buying anything, it keeps making cash by swapping goods for goods; the score has no ceiling that we have found.
 
 This is a hobby project, made for fun.
 
@@ -24,7 +24,8 @@ The game runs in an emulator drawn on a web page canvas. The script reads each o
 | **Climb to the line** | With every item full, raises cash to just under $32,767. |
 | **Rest until Good** | Rests five days at a time until all five people show Good on the Status screen. |
 | **Learn Good** | Reteaches the script what the word "Good" looks like on the Status screen. You should not need it; it is there in case the health check misreads. |
-| **Sell off** | One-way. Sells the wagon's contents for cash at the best prices, keeping three oxen and a day of food. Use it only at the last stop before the finish. |
+| **Pump cash** | One-way. Runs above the cash line until you press Stop. It sells the food and bullets, then grows oxen by swapping goods and sells them one at a time for $35. Use it only at the last stop before the finish. |
+| **Finish** | One-way. Turns the remaining clothing and parts into oxen and sells down to the number in the **Keep oxen** box (three by default) and a day of food. The last sale is priced so the cash lands on a multiple of $5. |
 | **Stop** | Finishes the current round, then stops. |
 
 ## What the game taught us
@@ -33,8 +34,11 @@ The game runs in an emulator drawn on a web page canvas. The script reads each o
 - The score pays one point for every $5 of cash, and the same for every $5 of goods at those values. Keeping an item and holding its value in cash score the same.
 - The caps are 20 oxen, 50 sets of clothing, 1,980 bullets (99 boxes), 3 of each wagon part, and 2,000 pounds of food.
 - Above $32,767 no trader will take cash, for any amount, so nothing can be bought back. Cash itself keeps counting above that line, and so does the score. 32,767 is the largest value a signed 16-bit number holds.
-- A trader rounds the item count down. Ask for $45 and you may be offered that for one ox; ask for $22 and you may get it for one set of clothing. A single item sells for about twice its usual price.
-- Three oxen pull the wagon five miles in a day. Two do not.
+- A trader rounds the item count down, so a single item sells for well over its usual price. Measured above the line: a trader who wants oxen takes one ox for $34 about 9 times in 10, for $38 about 6 times in 10, for $45 about 1 time in 12, and never for $49 in 24 offers. $35 brings in the most cash per request.
+- Goods still swap for goods above the line, and the same rounding applies: the trader takes the value owed in whole units of what you pay with, drops the fraction, and never takes fewer than one. One ox ($20) always buys three sets of clothing ($30) and often buys four. One set of clothing ($10) buys an ox about half the time; otherwise it takes two.
+- That makes a pump with no cash in it. One ox becomes four sets of clothing; those become two or more oxen; the extra oxen are sold. In a test it made about $8,000 an hour, which is about 5,600 points an hour for a Teacher. There is no ceiling on the score that we have found; it grows for as long as the pump runs.
+- Traders only ask for things you hold enough of. A wagon that holds little besides oxen and clothing gets offers in oxen and clothing, which is why the pump sells the food and bullets first.
+- Three oxen pull the wagon five miles in a day. Two cover four miles. One covers one mile.
 - One mystery is open. In one game the journal printed "Everyone in your wagon has died" on the 89th trade after a rest, with no days passing. The cause is not known. The script watches for that line and puts back its last save copy.
 
 Best results so far, as a Teacher (3.5x bonus):
@@ -42,7 +46,9 @@ Best results so far, as a Teacher (3.5x bonus):
 | Finish | Cash | Score |
 |---|---|---|
 | Every item full | $32,479 | 32,764 |
-| After the sell-off | $35,513 | 33,838 |
+| After selling the wagon's contents (version 0.2.0) | $35,513 | 33,838 |
+
+Both finishes were made before the pump existed. A finish after a long pump run has not been played yet.
 
 ## Compatibility
 
@@ -103,7 +109,9 @@ The bookmark always loads the newest version from this repository. Click it once
 3. Press **Build cash** in the box in the top-left corner of the page. The first time, the script spends about two minutes getting ready: it pins the pointer, opens Status to find the game's numbers in memory, and asks for two and then one of each item to learn the item words.
 4. When Build cash stops, press **Fill items**.
 5. Travel the trail yourself. The script never presses Continue. Stop the wagon about 5 miles from the end.
-6. Press **Rest until Good**, **Fill items**, **Climb to the line**, and **Sell off**, in that order, waiting for each to finish. Then press Continue yourself.
+6. Press **Rest until Good**, **Fill items**, and **Climb to the line**, in that order, waiting for each to finish.
+7. Press **Pump cash** and leave it running for as long as you like. Every hour adds about 5,600 points. Press **Stop** when you have had enough.
+8. Set **Keep oxen** (3 if you stopped 5 miles out, 2 if within 4 miles, 1 if within 1 mile), press **Finish**, and then press Continue yourself.
 
 Do not use the mouse or keyboard inside the game while the script runs. The game tab may sit in the background. Do not reload the page; the save copies live in the tab and a reload erases them.
 
@@ -112,20 +120,21 @@ Do not use the mouse or keyboard inside the game while the script runs. The game
 - Every trade is confirmed against the game's memory: cash and the item count must both change by the right amounts.
 - A buy-back always asks for the same count that was sold, and the round does not end until the count is whole again.
 - The script never presses Return and never clicks Continue, so it cannot move the wagon.
-- It copies the emulated machine every five minutes. If the journal says the party died, it puts the last copy back and stops.
-- During the sell-off it checks the party's health every eight sales. If anyone is no longer Good, it puts the last healthy copy back and stops.
+- It copies the emulated machine every five minutes. If the journal says the party died, it puts the last copy back and stops. The pump puts the copy back and carries on, up to five times.
+- The pump never trades away its last ox, and both Pump cash and Finish keep a day of food.
+- Finish checks the party's health when it is done and reports how many people show Good.
 
 ## How it was tested
 
-Version 0.2.0 was run on December 11, 2026 in a new game on the page above.
+Version 0.3.0 was run on December 13, 2026 in a practice game on the page above, with its cash and supplies set by hand.
 
-- From 10 oxen and $147, **Build cash** and **Fill items** reached 20 oxen, 50 sets of clothing, 1,980 bullets, 9 wagon parts, 2,000 pounds of food, and $2,036 in nine minutes. That took 198 requests with no missed clicks.
-- The practice game's cash was then set by hand to $32,600. **Climb to the line** took it to $32,759 with every item still full.
-- **Sell off** then sold the food, the bullets, and nine oxen at $45 each, with a health check and a save copy along the way.
-- **Rest until Good** and **Stop** were each run once.
-- The bookmark route was checked on December 12, 2026; the control box loaded on the game page. The Tampermonkey route loads the same file but has not been tested.
+- About 950 requests measured how traders answer above and below the line. The swap rule and the ox prices in "What the game taught us" come from those.
+- **Pump cash** started from a full wagon at $32,759. It sold the food and bullets, turned the clothing and parts into oxen, and then ran its cycle. Over the last five minutes it made $630 in 108 requests, which is about $8,000 an hour, with no missed clicks.
+- **Finish** then took the wagon from 7 oxen to 3, sold the spare food and bullets, and ended on $35,830 with all five people showing Good. That was 15 minutes after the pump's first sale.
+- **Build cash**, **Fill items**, **Climb to the line**, **Rest until Good**, and **Stop** are unchanged from version 0.2.0, which was run in a new game on December 11, 2026: from 10 oxen and $147 to every item at its cap and $2,036 in nine minutes, 198 requests, no missed clicks.
+- The bookmark route was checked on December 12, 2026. The Tampermonkey route loads the same file but has not been tested.
 
-The long run from $199.80 to $32,431 and the two scores above came from the same code before it was packaged into this one file. The automatic restore after "Everyone in your wagon has died" has not been triggered in a test.
+Not yet tested: a real finish after a long pump run, and how the game's score screen behaves at cash far above what we have reached ($35,513). The automatic restore after "Everyone in your wagon has died" has not been triggered in a test.
 
 ## Known limits
 
@@ -134,11 +143,13 @@ The long run from $199.80 to $32,431 and the two scores above came from the same
 - Each save copy takes about 128 MB of browser memory. The script keeps two.
 - The health check compares each person's health word with the shape of "Good." If it reports fewer healthy people than the Status screen shows, press **Learn Good** while everyone shows Good.
 - An item at its cap cannot be asked for, so its name cannot be learned at that moment. Start the script before the wagon is full.
+- The score shown in the control box assumes a Teacher with all five people in good health.
+- The pump's prices were measured in one game at Independence. If traders behave differently elsewhere, the pump still works but may earn less.
 
 ## Roadmap
 
 - Record a full trip and play the trail itself, not only the trading screen.
-- Trade food and bullets for clothing before the sell-off, then sell the clothing one set at a time.
+- Play a real finish after a long pump run and see how the score screen handles it.
 - Find what triggers "Everyone in your wagon has died."
 
 ## Credits
