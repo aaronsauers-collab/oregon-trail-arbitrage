@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
+### Added
+- A **Pump stops at** box. The pump stops on its own at that cash.
+- A hard limit just below $21,474,836, the most cash the game can hold. Tested on the score screen: $21,474,836 scores 15,040,449 in a test party, and one dollar more scores -15,024,320.
+- A status line during long runs with elapsed time, dollars per hour, the running score, and time left to the target.
+- README section on long runs.
+
+### Tested
+- From $29,990, 7 miles from the end, the pump reached $40,064 in 70 minutes using only trades: about $8,600 an hour, 268 oxen sold, no missed clicks.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

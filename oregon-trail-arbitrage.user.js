@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Oregon Trail Arbitrage
 // @namespace    https://github.com/aaronsauers-collab/oregon-trail-arbitrage
-// @version      0.3.0
+// @version      0.4.0
 // @description  Trades for you in the emulated Macintosh Oregon Trail (v1.2): builds cash, fills every reserve, climbs to the cash line, then pumps cash past it for as long as you let it run.
 // @author       Aaron Sauers
 // @license      MIT
@@ -40,7 +40,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.3.0';
+  const VERSION = '0.4.0';
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---------------------------------------------------------------------------
@@ -58,6 +58,14 @@
    * bought back. 32,767 is the largest value a signed 16-bit number holds.
    */
   const CASH_LINE = 32767;
+
+  /**
+   * The game keeps cash as a signed 32-bit count of cents, so the most it can
+   * hold is $21,474,836.47. One dollar more and cash turns negative on the
+   * score screen. The pump always stops below this, leaving room for a sale.
+   */
+  const CASH_MAX = 21474836;
+  const PUMP_LIMIT = CASH_MAX - 100;
 
   const ITEMS = ['ox', 'clothing', 'bullets', 'wheel', 'axle', 'tongue', 'food'];
   const PARTS = ['wheel', 'axle', 'tongue'];
@@ -1180,7 +1188,8 @@
      * Food and bullets only get in the way of those offers, so each is sold
      * as one lot at the start. Run Finish afterward.
      */
-    async pump({ keepFood = 35 } = {}) {
+    async pump({ keepFood = 35, stopAt = PUMP_LIMIT } = {}) {
+      stopAt = Math.min(stopAt || PUMP_LIMIT, PUMP_LIMIT);
       const { trader } = this;
       const SEED = 4, REFILL_TO = 12, ROOM = 14;
       const t0 = Date.now(), cash0 = this.state().cash;
@@ -1197,6 +1206,8 @@
           throw e;
         }
         if (this.shouldStop()) return summary('stopped');
+        if (this.state().cash >= stopAt) return summary(`reached $${stopAt}`);
+        this.pumpInfo = { t0, cash0, stopAt };
         if (Date.now() - lastNote > 120000) { lastNote = Date.now(); this.log(summary('pumping')); }
         const m = this.state();
         const payers = m.clothing + m.wheel + m.axle + m.tongue;
@@ -1357,6 +1368,7 @@
       box.innerHTML = `
         <b>Oregon Trail Arbitrage ${VERSION}</b>
         <div style="margin:4px 0">Cash goal $<input id="ota-goal" value="32400" size="6"> Keep oxen <input id="ota-keep" value="3" size="2"></div>
+        <div style="margin:4px 0">Pump stops at $<input id="ota-stop-at" value="" size="10" placeholder="no limit"></div>
         <div>
           <button data-job="build">Build cash</button>
           <button data-job="fill">Fill items</button>
@@ -1382,7 +1394,8 @@
         learnGood: () => runner.learnGood(),
         pump: () => {
           if (!window.confirm('Pump cash sells the food and bullets, then trades until you press Stop. Run it only at the last stop before the finish, after Fill items and Climb to the line. Continue?')) return 'cancelled';
-          return runner.pump();
+          const stopAt = Number(String(box.querySelector('#ota-stop-at').value).replace(/[^0-9]/g, '')) || PUMP_LIMIT;
+          return runner.pump({ stopAt });
         },
         finish: () => {
           const keepOxen = Math.max(0, Math.min(20, Number(box.querySelector('#ota-keep').value) || 0));
@@ -1406,6 +1419,13 @@
         const m = r.state();
         line += ` | $${m.cash} | oxen ${m.oxShown}, clothing ${m.clothing}, bullets ${m.bullets}, food ${m.food} | score about ${r.score(m)}`;
       }
+      if (r.running && r.stage === 'pump' && r.pumpInfo && r.ready) {
+        const m = r.state(), p = r.pumpInfo, hrs = (Date.now() - p.t0) / 3600000;
+        const rate = hrs > 0.02 ? (m.cash - p.cash0) / hrs : 0;
+        const left = rate > 0 ? (p.stopAt - m.cash) / rate : 0;
+        line += ` | $${Math.floor(m.cash).toLocaleString()} | ${Math.round(hrs * 60)} min | $${Math.round(rate).toLocaleString()}/hr | score about ${r.score(m).toLocaleString()}`;
+        if (p.stopAt < PUMP_LIMIT && rate > 0) line += ` | $${p.stopAt.toLocaleString()} in about ${left < 1 ? Math.round(left * 60) + ' min' : left.toFixed(1) + ' hr'}`;
+      }
       this.status.textContent = line;
       this.logBox.textContent = r.logLines.slice(-6).join('\n');
       this.logBox.scrollTop = this.logBox.scrollHeight;
@@ -1426,7 +1446,7 @@
     installBackgroundTimers();
     const runner = new Runner(canvas);
     const panel = new Panel(runner);
-    window.OTArbitrage = { VERSION, runner, panel, G, FP, BASE, CAPS, CASH_LINE, WORTH, OX_PRICE };
+    window.OTArbitrage = { VERSION, runner, panel, G, FP, BASE, CAPS, CASH_LINE, CASH_MAX, WORTH, OX_PRICE };
   }
 
   start();

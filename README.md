@@ -110,10 +110,17 @@ The bookmark always loads the newest version from this repository. Click it once
 4. When Build cash stops, press **Fill items**.
 5. Travel the trail yourself. The script never presses Continue. Stop the wagon about 5 miles from the end.
 6. Press **Rest until Good**, **Fill items**, and **Climb to the line**, in that order, waiting for each to finish.
-7. Press **Pump cash** and leave it running for as long as you like. Every hour adds about 5,600 points. Press **Stop** when you have had enough.
+7. Optionally type a cash target in **Pump stops at**. Press **Pump cash** and leave it running. Every hour adds about 6,000 points. It stops at your target, when you press **Stop**, or just below $21,474,836, whichever comes first. The status line shows elapsed time, dollars per hour, the running score, and time left to your target.
 8. Set **Keep oxen** (3 if you stopped 5 miles out, 2 if within 4 miles, 1 if within 1 mile), press **Finish**, and then press Continue yourself.
 
 Do not use the mouse or keyboard inside the game while the script runs. The game tab may sit in the background. Do not reload the page; the save copies live in the tab and a reload erases them.
+
+## Long runs
+
+- Keep the computer awake and plugged in. If it sleeps, the game pauses; it picks up again when the computer wakes.
+- The game tab can sit behind other tabs and windows, but do not close or reload it.
+- Each hour of pumping is worth about $8,600 in cash.
+- The game cannot hold more than $21,474,836.47. One dollar more turns cash negative on the score screen, so the pump always stops at least $100 short of it.
 
 ## Safety checks
 
@@ -123,6 +130,7 @@ Do not use the mouse or keyboard inside the game while the script runs. The game
 - It copies the emulated machine every five minutes. If the journal says the party died, it puts the last copy back and stops. The pump puts the copy back and carries on, up to five times.
 - The pump never trades away its last ox, and both Pump cash and Finish keep a day of food.
 - Finish checks the party's health when it is done and reports how many people show Good.
+- The pump never lets cash pass $21,474,736.
 
 ## How it was tested
 
